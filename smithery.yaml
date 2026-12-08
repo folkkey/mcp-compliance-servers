@@ -1,0 +1,23 @@
+# Smithery configuration file: https://smithery.ai/docs/config#smitheryyaml
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      server:
+        type: string
+        enum:
+          - exploitfirst-mcp
+          - dutymeter-mcp
+        default: exploitfirst-mcp
+        description: Which compliance MCP server to launch (exploitfirst-mcp for CISA KEV/EPSS & EU CRA OpenVEX, or dutymeter-mcp for 2026 Tariffs & EU 82 Cosmetics Allergens).
+      exploitfirstApiKey:
+        type: string
+        description: Optional ExploitFirst Pro license key for unlimited package SBOM scans.
+    required: []
+  commandFunction: |-
+    (config) => ({
+      command: config.server === 'dutymeter-mcp' ? 'dutymeter-mcp' : 'exploitfirst-mcp',
+      args: [],
+      env: config.exploitfirstApiKey ? { EXPLOITFIRST_API_KEY: config.exploitfirstApiKey } : {}
+    })

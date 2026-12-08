@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "name": "io.github.folkkey/mcp-compliance-servers",
+  "description": "Zero-dependency Python MCP servers (uvx) for CISA KEV/EPSS SBOM audits, EU CRA OpenVEX 0.2.0, 2026 cross-border tariffs & EU 2023/1545 cosmetics allergens.",
+  "repository": {
+    "url": "https://github.com/folkkey/mcp-compliance-servers",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registry_type": "pypi",
+      "identifier": "exploitfirst-mcp",
+      "version": "1.0.0",
+      "runtime_hint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    },
+    {
+      "registry_type": "pypi",
+      "identifier": "dutymeter-mcp",
+      "version": "1.0.0",
+      "runtime_hint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

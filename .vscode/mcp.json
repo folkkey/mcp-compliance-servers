@@ -1,0 +1,14 @@
+{
+  "servers": {
+    "exploitfirst": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["exploitfirst-mcp"]
+    },
+    "dutymeter": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["dutymeter-mcp"]
+    }
+  }
+}

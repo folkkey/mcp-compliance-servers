@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dutymeter-mcp"
+version = "1.0.0"
+description = "Zero-dependency Model Context Protocol (MCP) stdio server for 2026-2027 cross-border landed cost, US Section 321 repeal, EU EUR 3 IOSS duty & EU 2023/1545 82 cosmetic allergens"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [
+    { name = "DutyMeter & InciShield Regulatory Engineering" },
+]
+keywords = [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "customs-duty",
+    "tariff",
+    "landed-cost",
+    "section-321",
+    "de-minimis",
+    "ioss",
+    "cosmetics",
+    "inci",
+    "claude-desktop",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Manufacturing",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://dutymeter.com/?utm_source=pypi_mcp"
+"Commercial Invoice PDF ($19.50)" = "https://dutymeter.com/commercial-invoice-generator/?utm_source=pypi_mcp"
+"EU 82-Allergen Calc ($9.50)" = "https://inci.novaerp.vn/?utm_source=pypi_mcp"
+Repository = "https://github.com/folkkey/mcp-compliance-servers"
+
+[project.scripts]
+dutymeter-mcp = "dutymeter_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

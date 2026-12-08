@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "exploitfirst": {
+      "command": "uvx",
+      "args": ["exploitfirst-mcp"]
+    },
+    "dutymeter": {
+      "command": "uvx",
+      "args": ["dutymeter-mcp"]
+    }
+  }
+}
