@@ -1,5 +1,7 @@
 # `dutymeter-mcp` — Zero-Dependency MCP Server for 2026–2027 Cross-Border Landed Cost, US Section 321 Repeal & EU 2023/1545 82 Cosmetic Allergens
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-folkkey-mcp-compliance-servers-dafb9ab1/badge.svg)](https://www.tensorblock.co/mcp/servers/github-folkkey-mcp-compliance-servers-dafb9ab1)
+
 <!-- mcp-name: io.github.folkkey/dutymeter-mcp -->
 
 [![PyPI version](https://img.shields.io/pypi/v/dutymeter-mcp?logo=pypi&label=pypi%3A%20dutymeter-mcp)](https://pypi.org/project/dutymeter-mcp/)
