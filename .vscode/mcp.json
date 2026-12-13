@@ -9,6 +9,11 @@
       "type": "stdio",
       "command": "uvx",
       "args": ["dutymeter-mcp"]
+    },
+    "incishield": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["incishield-mcp"]
     }
   }
 }

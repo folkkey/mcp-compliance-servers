@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "incishield-mcp"
+version = "1.0.0"
+description = "Zero-dependency Model Context Protocol (MCP) stdio server for EU Regulation (EU) 2023/1545 cosmetic 82-allergen 10/100 ppm threshold calculation, essential-oil GC-MS allergen breakdown & prohibited HICC/Lilial checks"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [
+    { name = "InciShield EU Cosmetics Regulatory Engineering" },
+]
+keywords = [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "cosmetics",
+    "inci",
+    "eu-2023-1545",
+    "allergens",
+    "cpsr",
+    "pif",
+    "essential-oils",
+    "ifra",
+    "claude-desktop",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Manufacturing",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://folkkey.github.io/incishield-mcp/"
+"PIF 82-Allergen Generator" = "https://inci.novaerp.vn/pif-allergen-declaration-generator/"
+"Calcolatore PIF 82 (IT)" = "https://inci.novaerp.vn/it/calcolatore-82-allergeni-cosmetici-pif/"
+"PIF Annex III Template" = "https://inci.novaerp.vn/eu-2023-1545-pif-annex-iii-spreadsheet-template/"
+Repository = "https://github.com/folkkey/mcp-compliance-servers"
+
+[project.scripts]
+incishield-mcp = "incishield_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

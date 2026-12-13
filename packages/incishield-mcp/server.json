@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.folkkey/incishield-mcp",
+  "title": "InciShield EU 2023/1545 Cosmetic 82-Allergen & PIF Thresholds",
+  "description": "EU Reg 2023/1545 cosmetic 82-allergen 10/100 ppm threshold, essential oil & HICC/Lilial checks",
+  "version": "1.0.0",
+  "websiteUrl": "https://folkkey.github.io/incishield-mcp/",
+  "repository": {
+    "url": "https://github.com/folkkey/mcp-compliance-servers",
+    "source": "github",
+    "subfolder": "packages/incishield-mcp"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "incishield-mcp",
+      "version": "1.0.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.novaerp.vn/mcp/incishield"
+    }
+  ]
+}

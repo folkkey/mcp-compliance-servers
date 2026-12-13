@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 -m unittest discover -s packages/dutymeter-mcp/tests -v
           python3 -m unittest discover -s packages/exploitfirst-mcp/tests -v
+          python3 -m unittest discover -s packages/incishield-mcp/tests -v
 
       - name: Install mcp-publisher v1.8.26
         run: |
@@ -33,9 +34,11 @@ jobs:
         run: |
           ./mcp-publisher validate packages/dutymeter-mcp/server.json
           ./mcp-publisher validate packages/exploitfirst-mcp/server.json
+          ./mcp-publisher validate packages/incishield-mcp/server.json
 
       - name: Authenticate via GitHub OIDC & Publish to Official MCP Registry
         run: |
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish packages/dutymeter-mcp/server.json || echo "dutymeter-mcp version already published"
-          ./mcp-publisher publish packages/exploitfirst-mcp/server.json
+          ./mcp-publisher publish packages/exploitfirst-mcp/server.json || echo "exploitfirst-mcp version already published"
+          ./mcp-publisher publish packages/incishield-mcp/server.json

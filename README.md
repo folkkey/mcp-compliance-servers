@@ -1,17 +1,19 @@
-# MCP Compliance Servers (`exploitfirst-mcp` & `dutymeter-mcp`) — Zero-Dependency Python MCP Servers (`uvx`)
+# MCP Compliance Servers (`exploitfirst-mcp`, `dutymeter-mcp` & `incishield-mcp`) — Zero-Dependency Python MCP Servers (`uvx`)
 
 [![PyPI: exploitfirst-mcp](https://img.shields.io/pypi/v/exploitfirst-mcp?logo=pypi&label=pypi%3A%20exploitfirst-mcp)](https://pypi.org/project/exploitfirst-mcp/)
 [![PyPI: dutymeter-mcp](https://img.shields.io/pypi/v/dutymeter-mcp?logo=pypi&label=pypi%3A%20dutymeter-mcp)](https://pypi.org/project/dutymeter-mcp/)
-[![MCP Protocol](https://img.shields.io/badge/MCP-2024--11--05%20%7C%202025--03--26-purple)](https://modelcontextprotocol.io/)
+[![PyPI: incishield-mcp](https://img.shields.io/pypi/v/incishield-mcp?logo=pypi&label=pypi%3A%20incishield-mcp)](https://pypi.org/project/incishield-mcp/)
+[![MCP Protocol](https://img.shields.io/badge/MCP-2024--11--05%20%7C%202025--03--26%20%7C%202025--06--18-purple)](https://modelcontextprotocol.io/)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20(Python%203.9%2B%20stdlib)-brightgreen)](https://github.com/folkkey/mcp-compliance-servers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Two **100% Python standard-library (`0` third-party dependencies)** Model Context Protocol (`MCP`) `stdio` servers engineered for **Claude Desktop**, **Claude Code**, **Cursor**, **Windsurf**, **VS Code Copilot**, **Cline**, **Glama.ai**, and **Smithery**:
+Three **100% Python standard-library (`0` third-party dependencies)** Model Context Protocol (`MCP`) `stdio` servers engineered for **Claude Desktop**, **Claude Code**, **Cursor**, **Windsurf**, **VS Code Copilot**, **Cline**, **Glama.ai**, and **Smithery**:
 
 | PyPI Package | Instant Launch (`uvx`) | Regulatory & Engineering Scope | Exposed MCP Tools |
 | :--- | :--- | :--- | :--- |
 | **[`exploitfirst-mcp`](https://pypi.org/project/exploitfirst-mcp/)** | `uvx exploitfirst-mcp` | **Zero-PoC CISA KEV + FIRST EPSS SBOM Triage & EU Cyber Resilience Act (Reg 2024/2847)** | `scan_sbom_kev_epss` · `generate_eu_cra_openvex` · `calculate_enisa_article14_deadlines` |
-| **[`dutymeter-mcp`](https://pypi.org/project/dutymeter-mcp/)** | `uvx dutymeter-mcp` | **2026–2027 Cross-Border Tariffs (US Section 321 Repeal, EU €3+€2 IOSS) & EU 2023/1545 82 Cosmetic Allergens** | `calculate_2026_landed_cost` · `compare_us_section_321_repeal` · `check_eu_cosmetics_82_allergens` |
+| **[`dutymeter-mcp`](https://pypi.org/project/dutymeter-mcp/)** | `uvx dutymeter-mcp` | **2026–2027 Cross-Border Tariffs (US Section 321 Repeal, EU €3+€2 IOSS) & De Minimis** | `calculate_2026_landed_cost` · `compare_us_section_321_repeal` · `check_eu_cosmetics_82_allergens` |
+| **[`incishield-mcp`](https://pypi.org/project/incishield-mcp/)** | `uvx incishield-mcp` | **EU Regulation (EU) 2023/1545 Cosmetic 82-Allergen 10/100 ppm Thresholds, Essential-Oil GC-MS & HICC/Lilial Checks** | `check_cosmetic_allergen_thresholds` · `expand_essential_oil_allergens` · `lookup_eu_allergen_2023_1545` |
 
 ---
 
@@ -139,6 +141,7 @@ All web studios run **100% client-side in browser RAM / IndexedDB** (zero cloud 
 ```bash
 python3 -m unittest discover -s packages/exploitfirst-mcp/tests -v
 python3 -m unittest discover -s packages/dutymeter-mcp/tests -v
+python3 -m unittest discover -s packages/incishield-mcp/tests -v
 ```
 
 ## License
