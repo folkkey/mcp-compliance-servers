@@ -7,7 +7,14 @@ import json
 import sys
 from typing import Any, Mapping, Optional, Sequence, TextIO
 
-from .tariff_data import COMMERCIAL_INVOICE_URL, HS_CATEGORIES, SECTION_321_URL
+from .tariff_data import (
+    COMMERCIAL_INVOICE_URL,
+    DE_MINIMIS_URL,
+    HS_CATEGORIES,
+    LLMS_TXT_URL,
+    SECTION_321_URL,
+    SUPPLIER_COMPARISON_URL,
+)
 from .tools import (
     ESSENTIAL_OIL_CALCULATOR_URL,
     VALID_IMPORT_MODES,
@@ -17,11 +24,13 @@ from .tools import (
     DutyMeterMcpError,
     calculate_2026_landed_cost,
     check_eu_cosmetics_82_allergens,
+    compare_supplier_origins,
     compare_us_section_321_repeal,
+    lookup_de_minimis_2026,
 )
 
 SERVER_NAME = "dutymeter-mcp"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.1"
 SUPPORTED_PROTOCOL_VERSIONS: tuple[str, ...] = (
     "2025-03-26",
     "2024-11-05",
@@ -218,6 +227,121 @@ MCP_TOOLS_SCHEMA: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "compare_supplier_origins",
+        "description": (
+            "Compare 2026 cross-border landed cost, import duty, China Section 301 surtaxes, and "
+            "preferential FTA Certificate of Origin rates (USMCA, KORUS, EVFTA, CPTPP, EU EBA, UK DCTS) "
+            "across manufacturing origins (CN, VN, IN, MX, KR, BD) into US, EU/DE, GB, CA, AU, or JP."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "dest": {
+                    "type": "string",
+                    "description": "Destination ISO-2 code ('US', 'DE', 'EU', 'GB', 'CA', 'AU', 'JP', etc.).",
+                    "default": "US",
+                },
+                "price": {
+                    "type": "number",
+                    "description": "Unit item price in 'currency' (defaults to destination currency).",
+                    "minimum": 0,
+                },
+                "category": {
+                    "type": "string",
+                    "enum": list(HS_CATEGORIES.keys()),
+                    "description": "Curated e-commerce HS category slug (default 'apparel_woven').",
+                    "default": "apparel_woven",
+                },
+                "shipping": {
+                    "type": "number",
+                    "description": "Freight / shipping cost per shipment (default 0.0).",
+                    "default": 0.0,
+                    "minimum": 0,
+                },
+                "qty": {
+                    "type": "integer",
+                    "description": "Units per shipment (>= 1, default 1).",
+                    "default": 1,
+                    "minimum": 1,
+                },
+                "currency": {
+                    "type": "string",
+                    "description": "Optional ISO-3 input currency (defaults to destination currency).",
+                },
+                "origins": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Origin ISO-2 codes to compare (default ['CN', 'VN', 'IN', 'MX', 'KR', 'BD']).",
+                    "default": ["CN", "VN", "IN", "MX", "KR", "BD"],
+                },
+                "china_sec301_pct": {
+                    "type": "number",
+                    "description": "China Section 301 / additional US surtax percentage (default 25.0).",
+                    "default": 25.0,
+                    "minimum": 0,
+                    "maximum": 500,
+                },
+                "apply_fta_preferences": {
+                    "type": "boolean",
+                    "description": "Apply preferential 0% FTA CoO rates (USMCA, KORUS, EVFTA, CPTPP, EBA, DCTS).",
+                    "default": True,
+                },
+                "annual_units": {
+                    "type": "integer",
+                    "description": "Annual unit volume for batch savings vs China (default 1000).",
+                    "default": 1000,
+                    "minimum": 1,
+                },
+                "effective_date": {
+                    "type": "string",
+                    "description": "YYYY-MM-DD customs clearance date (default '2026-11-15').",
+                    "default": "2026-11-15",
+                },
+                "distinct_item_lines": {
+                    "type": "integer",
+                    "description": "Distinct HS lines for EU <= EUR 150 flat duty (default 1).",
+                    "default": 1,
+                    "minimum": 1,
+                },
+            },
+            "required": ["price"],
+        },
+        "annotations": {
+            "title": "Compare 2026 Supplier Origins (CN/VN/IN/MX/KR/BD)",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+    {
+        "name": "lookup_de_minimis_2026",
+        "description": (
+            "Lookup deterministic 2026 Big-6 de minimis thresholds (US, EU, UK/GB, CA, AU, JP) "
+            "or a specific destination country (including all 27 EU Member States), with valuation basis, "
+            "VAT/GST/JCT rates, MPF/UHF/flat-duty rules, and statutory effective dates."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "dest": {
+                    "type": "string",
+                    "description": (
+                        "Optional ISO-2 destination filter ('US', 'EU', 'DE', 'FR', 'GB', 'UK', 'CA', 'AU', 'JP'). "
+                        "Omit to return all Big-6 markets."
+                    ),
+                },
+            },
+        },
+        "annotations": {
+            "title": "Lookup 2026 Big-6 De Minimis Thresholds",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+    {
         "name": "check_eu_cosmetics_82_allergens",
         "description": (
             "Scan a cosmetic or essential-oil formulation (% w/w string like 'Aqua:85, Sweet Orange Peel "
@@ -350,6 +474,40 @@ def _dispatch_tool_call(tool_name: str, arguments: Mapping[str, Any]) -> dict[st
             ),
             additional_tariff_rate=float(arguments.get("additional_tariff_rate", 0.0)),
         )
+        return _tool_result_payload(out, is_error=False)
+
+    if tool_name == "compare_supplier_origins":
+        price_val = arguments.get("price")
+        if price_val is None:
+            price_val = arguments.get("value")
+        if price_val is None:
+            raise DutyMeterMcpError("Missing required numeric parameter 'price'.")
+        raw_origins = arguments.get("origins")
+        if raw_origins is not None and not isinstance(raw_origins, list):
+            raise DutyMeterMcpError("Parameter 'origins' must be a list of ISO-2 country codes.")
+        out = compare_supplier_origins(
+            dest=str(arguments.get("dest") or "US"),
+            price=float(price_val),
+            category=str(arguments.get("category") or "apparel_woven"),
+            shipping=float(arguments.get("shipping", 0.0)),
+            qty=int(arguments.get("qty", 1)),
+            currency=(
+                str(arguments["currency"])
+                if arguments.get("currency") is not None
+                else None
+            ),
+            origins=raw_origins,
+            china_sec301_pct=float(arguments.get("china_sec301_pct", 25.0)),
+            apply_fta_preferences=bool(arguments.get("apply_fta_preferences", True)),
+            annual_units=int(arguments.get("annual_units", 1000)),
+            effective_date=str(arguments.get("effective_date") or "2026-11-15"),
+            distinct_item_lines=int(arguments.get("distinct_item_lines", 1)),
+        )
+        return _tool_result_payload(out, is_error=False)
+
+    if tool_name == "lookup_de_minimis_2026":
+        dest_arg = arguments.get("dest")
+        out = lookup_de_minimis_2026(dest=str(dest_arg) if dest_arg is not None else None)
         return _tool_result_payload(out, is_error=False)
 
     if tool_name == "check_eu_cosmetics_82_allergens":
@@ -550,7 +708,9 @@ EXPOSED MCP TOOLS:
   1. calculate_2026_landed_cost       2026-2027 import duty, VAT/GST/JCT, US Sec 321 repeal + $2.62 MPF,
                                       EU EUR 3 flat duty + EUR 2 IOSS UHF, Japan 10k JPY / 60% rule
   2. compare_us_section_321_repeal    Legacy $800 de minimis vs 2026/2027 repeal & Informal vs Formal MPF
-  3. check_eu_cosmetics_82_allergens  EU Reg (EU) 2023/1545 82-allergen 10/100 ppm & essential-oil audit
+  3. compare_supplier_origins         Compare CN / VN / IN / MX / KR / BD sourcing (Sec 301 & FTA CoO)
+  4. lookup_de_minimis_2026           Big-6 2026 de minimis thresholds (US, EU, UK, CA, AU, JP) + 27 EU states
+  5. check_eu_cosmetics_82_allergens  EU Reg (EU) 2023/1545 82-allergen 10/100 ppm & essential-oil audit
 
 CLAUDE DESKTOP / CURSOR / WINDSURF MCP CONFIG:
   {{
@@ -562,15 +722,18 @@ CLAUDE DESKTOP / CURSOR / WINDSURF MCP CONFIG:
     }}
   }}
 
-WEB STUDIOS & EARLY-ADOPTER 50% OFF (CODE: LAUNCH50):
+WEB STUDIOS, MACHINE-READABLE RULES & 50% OFF (CODE: LAUNCH50):
   - Commercial Invoice PDF & Bulk CSV ($19.50 w/ LAUNCH50): {COMMERCIAL_INVOICE_URL}
+  - 2026 De Minimis Thresholds (32 Markets):                {DE_MINIMIS_URL}
+  - Supplier Origin Tariff Comparison:                      {SUPPLIER_COMPARISON_URL}
   - US Section 321 Repeal Calculator:                       {SECTION_321_URL}
+  - Machine-Readable Rules (llms.txt):                      {LLMS_TXT_URL}
   - EU 82-Allergen Essential Oil Calc ($9.50 w/ LAUNCH50):  {ESSENTIAL_OIL_CALCULATOR_URL}
 """
 
 
 def run_self_test(stdout: Optional[TextIO] = None) -> int:
-    """Execute an offline JSON-RPC 2.0 round-trip verification across all 3 MCP tools."""
+    """Execute an offline JSON-RPC 2.0 round-trip verification across all 5 MCP tools."""
     out = stdout if stdout is not None else sys.stdout
     requests = [
         {
@@ -580,7 +743,7 @@ def run_self_test(stdout: Optional[TextIO] = None) -> int:
             "params": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "self-test", "version": "1.0.0"},
+                "clientInfo": {"name": "self-test", "version": "1.1.1"},
             },
         },
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -617,6 +780,24 @@ def run_self_test(stdout: Optional[TextIO] = None) -> int:
             "id": 5,
             "method": "tools/call",
             "params": {
+                "name": "compare_supplier_origins",
+                "arguments": {"dest": "US", "price": 45.0, "category": "apparel_woven"},
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {
+                "name": "lookup_de_minimis_2026",
+                "arguments": {},
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {
                 "name": "check_eu_cosmetics_82_allergens",
                 "arguments": {
                     "formula": "Aqua:98.9, Sweet Orange Peel Oil:0.1, Glycerin:1.0",
@@ -631,14 +812,16 @@ def run_self_test(stdout: Optional[TextIO] = None) -> int:
     run_stdio_server(in_buf, out_buf)
 
     lines = [ln for ln in out_buf.getvalue().splitlines() if ln.strip()]
-    if len(lines) != 5:
-        raise RuntimeError(f"Expected 5 JSON-RPC responses, got {len(lines)}")
+    if len(lines) != 7:
+        raise RuntimeError(f"Expected 7 JSON-RPC responses, got {len(lines)}")
 
     tools_resp = json.loads(lines[1])
     tool_names = [t["name"] for t in tools_resp["result"]["tools"]]
     eu_calc = json.loads(json.loads(lines[2])["result"]["content"][0]["text"])
     us_cmp = json.loads(json.loads(lines[3])["result"]["content"][0]["text"])
-    inci_res = json.loads(json.loads(lines[4])["result"]["content"][0]["text"])
+    origin_cmp = json.loads(json.loads(lines[4])["result"]["content"][0]["text"])
+    de_min = json.loads(json.loads(lines[5])["result"]["content"][0]["text"])
+    inci_res = json.loads(json.loads(lines[6])["result"]["content"][0]["text"])
 
     summary = {
         "status": "PASS",
@@ -647,8 +830,12 @@ def run_self_test(stdout: Optional[TextIO] = None) -> int:
         "tools_verified": tool_names,
         "eu_ioss_landed_eur": eu_calc["breakdown"]["total_landed_cost_dest"],
         "us_sec321_added_cost_usd": us_cmp["added_duty_and_mpf_vs_legacy_usd"],
+        "best_origin_us_apparel": origin_cmp["best_origin"],
+        "de_minimis_markets_count": de_min["market_count"],
         "eu_allergens_declarable": inci_res["counts"]["declarable"],
         "commercial_invoice_url": COMMERCIAL_INVOICE_URL,
+        "de_minimis_url": DE_MINIMIS_URL,
+        "llms_txt_url": LLMS_TXT_URL,
         "essential_oil_calculator_url": ESSENTIAL_OIL_CALCULATOR_URL,
     }
     out.write(json.dumps(summary, indent=2) + "\n")

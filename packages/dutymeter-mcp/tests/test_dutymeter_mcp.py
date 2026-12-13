@@ -67,6 +67,28 @@ class TestDutyMeterMcpServer(unittest.TestCase):
                 "id": 6,
                 "method": "tools/call",
                 "params": {
+                    "name": "compare_supplier_origins",
+                    "arguments": {
+                        "dest": "US",
+                        "price": 45.0,
+                        "category": "apparel_woven",
+                    },
+                },
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "tools/call",
+                "params": {
+                    "name": "lookup_de_minimis_2026",
+                    "arguments": {},
+                },
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 8,
+                "method": "tools/call",
+                "params": {
                     "name": "check_eu_cosmetics_82_allergens",
                     "arguments": {
                         "formula": "Aqua:98.9, Sweet Orange Peel Oil:0.1, Glycerin:1.0",
@@ -81,7 +103,7 @@ class TestDutyMeterMcpServer(unittest.TestCase):
         self.assertEqual(run_stdio_server(stdin, stdout), 0)
 
         lines = [json.loads(line) for line in stdout.getvalue().splitlines() if line.strip()]
-        self.assertEqual(len(lines), 6)
+        self.assertEqual(len(lines), 8)
 
         self.assertEqual(lines[0]["result"]["protocolVersion"], "2025-03-26")
         self.assertEqual(lines[0]["result"]["serverInfo"]["name"], "dutymeter-mcp")
@@ -94,6 +116,8 @@ class TestDutyMeterMcpServer(unittest.TestCase):
             [
                 "calculate_2026_landed_cost",
                 "compare_us_section_321_repeal",
+                "compare_supplier_origins",
+                "lookup_de_minimis_2026",
                 "check_eu_cosmetics_82_allergens",
             ],
         )
@@ -119,7 +143,21 @@ class TestDutyMeterMcpServer(unittest.TestCase):
             cmp_data["us_section_321_calculator_url"],
         )
 
-        inci_data = json.loads(lines[5]["result"]["content"][0]["text"])
+        origin_data = json.loads(lines[5]["result"]["content"][0]["text"])
+        self.assertEqual(origin_data["tool"], "compare_supplier_origins")
+        self.assertEqual(len(origin_data["rows"]), 6)
+        self.assertIn(origin_data["best_origin"], ("KR", "MX"))
+        self.assertAlmostEqual(origin_data["max_savings_vs_china_unit_dest"], 18.68, places=2)
+
+        demin_data = json.loads(lines[6]["result"]["content"][0]["text"])
+        self.assertEqual(demin_data["tool"], "lookup_de_minimis_2026")
+        self.assertEqual(demin_data["market_count"], 6)
+        self.assertEqual(
+            [m["code"] for m in demin_data["markets"]],
+            ["US", "EU", "GB", "CA", "AU", "JP"],
+        )
+
+        inci_data = json.loads(lines[7]["result"]["content"][0]["text"])
         self.assertEqual(inci_data["counts"]["allergens_screened"], 82)
         self.assertGreaterEqual(inci_data["counts"]["declarable"], 2)
         self.assertIn("Limonene", inci_data["compliant_inci_label"])
@@ -379,11 +417,110 @@ class TestDutyMeterMcpServer(unittest.TestCase):
         finally:
             sys.stdout = orig
 
-        self.assertIn("dutymeter-mcp 1.0.0", buf_ver.getvalue())
+        self.assertIn(f"dutymeter-mcp {__version__}", buf_ver.getvalue())
         self.assertIn("mcpServers", buf_help.getvalue())
+        self.assertIn("compare_supplier_origins", buf_help.getvalue())
+        self.assertIn("lookup_de_minimis_2026", buf_help.getvalue())
         self_data = json.loads(buf_self.getvalue())
         self.assertEqual(self_data["status"], "PASS")
-        self.assertEqual(len(self_data["tools_verified"]), 3)
+        self.assertEqual(len(self_data["tools_verified"]), 5)
+
+    def test_12_compare_supplier_origins_eu_fta_and_validation(self) -> None:
+        resp = handle_jsonrpc_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 50,
+                "method": "tools/call",
+                "params": {
+                    "name": "compare_supplier_origins",
+                    "arguments": {
+                        "dest": "DE",
+                        "price": 220.0,
+                        "shipping": 22.0,
+                        "category": "apparel_woven",
+                        "currency": "EUR",
+                    },
+                },
+            }
+        )
+        data = json.loads(resp["result"]["content"][0]["text"])
+        self.assertFalse(resp["result"]["isError"])
+        by_code = {r["origin"]: r for r in data["rows"]}
+        self.assertEqual(by_code["VN"]["unit_duty_dest"], 0.0)
+        self.assertEqual(by_code["BD"]["unit_duty_dest"], 0.0)
+        self.assertGreater(by_code["CN"]["unit_duty_dest"], 0.0)
+        self.assertEqual(data["llms_txt_url"], "https://dutymeter.com/llms.txt")
+
+        err_resp = handle_jsonrpc_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 51,
+                "method": "tools/call",
+                "params": {
+                    "name": "compare_supplier_origins",
+                    "arguments": {"dest": "US"},
+                },
+            }
+        )
+        self.assertTrue(err_resp["result"]["isError"])
+
+    def test_13_lookup_de_minimis_single_market_and_invalid_dest(self) -> None:
+        uk_resp = handle_jsonrpc_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 60,
+                "method": "tools/call",
+                "params": {
+                    "name": "lookup_de_minimis_2026",
+                    "arguments": {"dest": "UK"},
+                },
+            }
+        )
+        uk_data = json.loads(uk_resp["result"]["content"][0]["text"])
+        self.assertEqual(uk_data["market"]["code"], "GB")
+        self.assertEqual(uk_data["market"]["duty_threshold_amount"], 135.0)
+
+        de_resp = handle_jsonrpc_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 61,
+                "method": "tools/call",
+                "params": {
+                    "name": "lookup_de_minimis_2026",
+                    "arguments": {"dest": "DE"},
+                },
+            }
+        )
+        de_data = json.loads(de_resp["result"]["content"][0]["text"])
+        self.assertEqual(de_data["market"]["code"], "EU")
+        self.assertEqual(de_data["market"]["requested_country_code"], "DE")
+        self.assertEqual(de_data["market"]["standard_vat_gst_rate_pct"], 19.0)
+
+        bad_resp = handle_jsonrpc_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 62,
+                "method": "tools/call",
+                "params": {
+                    "name": "lookup_de_minimis_2026",
+                    "arguments": {"dest": "ZZ"},
+                },
+            }
+        )
+        self.assertTrue(bad_resp["result"]["isError"])
+
+    def test_14_official_mcp_registry_metadata_and_readme_marker(self) -> None:
+        pkg_root = Path(__file__).resolve().parents[1]
+        readme_text = (pkg_root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("<!-- mcp-name: io.github.folkkey/dutymeter-mcp -->", readme_text)
+
+        server_json = json.loads((pkg_root / "server.json").read_text(encoding="utf-8"))
+        self.assertEqual(server_json["name"], "io.github.folkkey/dutymeter-mcp")
+        self.assertEqual(server_json["version"], __version__)
+        self.assertLessEqual(len(server_json["description"]), 100)
+        self.assertEqual(server_json["packages"][0]["registryType"], "pypi")
+        self.assertEqual(server_json["packages"][0]["identifier"], "dutymeter-mcp")
+        self.assertEqual(server_json["packages"][0]["version"], __version__)
 
 
 if __name__ == "__main__":

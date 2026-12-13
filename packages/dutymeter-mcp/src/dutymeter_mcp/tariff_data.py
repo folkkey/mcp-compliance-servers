@@ -8,6 +8,12 @@ SITE_URL = "https://dutymeter.com/?utm_source=mcp_server"
 BULK_CSV_URL = "https://dutymeter.com/bulk-csv/?utm_source=mcp_server"
 COMMERCIAL_INVOICE_URL = "https://dutymeter.com/commercial-invoice-generator/?utm_source=mcp_server"
 SECTION_321_URL = "https://dutymeter.com/us-section-321-calculator/?utm_source=mcp_server"
+DE_MINIMIS_URL = "https://dutymeter.com/de-minimis-thresholds-2026/?utm_source=mcp_server"
+SUPPLIER_COMPARISON_URL = (
+    "https://dutymeter.com/supplier-origin-tariff-comparison/?utm_source=mcp_server"
+)
+HS_FINDER_URL = "https://dutymeter.com/hs-code-chapter-finder/?utm_source=mcp_server"
+LLMS_TXT_URL = "https://dutymeter.com/llms.txt"
 
 STANDARD_DISCLAIMER = (
     "REGULATORY DISCLAIMER: DutyMeter provides indicative 2026-2027 landed-cost, "
@@ -501,3 +507,166 @@ def is_eu_origin(code: str) -> bool:
     """Return True if origin code is EU or one of the 27 EU Member States."""
     upper = str(code or "").strip().upper()
     return upper == "EU" or upper in EU_MEMBER_CODES
+
+
+DEFAULT_SUPPLIER_ORIGIN_CODES: tuple[str, ...] = ("CN", "VN", "IN", "MX", "KR", "BD")
+
+SUPPLIER_ORIGINS: dict[str, dict[str, str]] = {
+    "CN": {
+        "code": "CN",
+        "name": "China (CN)",
+        "short_name": "China",
+        "region_note": "Baseline manufacturing hub; subject to US Sec 301 surtaxes",
+    },
+    "VN": {
+        "code": "VN",
+        "name": "Vietnam (VN)",
+        "short_name": "Vietnam",
+        "region_note": "China+1 leader in apparel, footwear, furniture & electronics",
+    },
+    "IN": {
+        "code": "IN",
+        "name": "India (IN)",
+        "short_name": "India",
+        "region_note": "Woven textiles, home/metalware, leather & jewelry hub",
+    },
+    "MX": {
+        "code": "MX",
+        "name": "Mexico (MX)",
+        "short_name": "Mexico",
+        "region_note": "Nearshoring hub with USMCA / CUSMA & EU/CPTPP access",
+    },
+    "KR": {
+        "code": "KR",
+        "name": "South Korea (KR)",
+        "short_name": "South Korea",
+        "region_note": "KORUS, EU-KR, UK-KR & CKFTA preferential trade partner",
+    },
+    "BD": {
+        "code": "BD",
+        "name": "Bangladesh (BD)",
+        "short_name": "Bangladesh",
+        "region_note": "Apparel hub with EU EBA, UK DCTS & CA/JP LDC duty-free",
+    },
+}
+
+BIG6_DE_MINIMIS_ORDER: tuple[str, ...] = ("US", "EU", "GB", "CA", "AU", "JP")
+
+BIG6_DE_MINIMIS_2026: dict[str, dict[str, Any]] = {
+    "US": {
+        "code": "US",
+        "display_code": "US",
+        "market": "United States",
+        "currency": "USD",
+        "valuation_basis": "FOB",
+        "legacy_duty_threshold": "USD 800 (19 U.S.C. 1321)",
+        "duty_threshold_2026": "USD 0 (Repealed / Suspended)",
+        "duty_threshold_amount": 0.0,
+        "tax_threshold_2026": "N/A (No federal import VAT; state sales tax varies)",
+        "standard_vat_gst_rate_pct": 0.0,
+        "status_2026": "SUSPENDED_GLOBALLY_PENDING_STATUTORY_REPEAL",
+        "key_fees_and_dates": (
+            "EO 14256 (2025-05-02 CN/HK), EO 14324 (2025-08-29 global), "
+            "CBP IFR (2026-06-24), Statutory Repeal (2027-07-01); "
+            "MPF: $2.62 courier / $7.20 postal (<= $2,500) or 0.3464% ($32.71-$634.62 formal > $2,500)."
+        ),
+        "rule_dates": dict(US_RULE_DATES),
+        "calculator_url": "https://dutymeter.com/us-section-321-calculator/?utm_source=mcp_server",
+    },
+    "EU": {
+        "code": "EU",
+        "display_code": "EU",
+        "market": "European Union (27 Member States)",
+        "currency": "EUR",
+        "valuation_basis": "CIF",
+        "legacy_duty_threshold": "EUR 150 (Council Reg 1186/2009)",
+        "duty_threshold_2026": "EUR 0 (EUR 3/HS line flat duty <= EUR 150)",
+        "duty_threshold_amount": 0.0,
+        "tax_threshold_2026": "EUR 0 (17%-27% Member State VAT; 21% benchmark via IOSS)",
+        "standard_vat_gst_rate_pct": 21.0,
+        "status_2026": "ABOLISHED_2026_07_01_INTERIM_3EUR_FLAT_DUTY",
+        "key_fees_and_dates": (
+            "2026-07-01: EUR 3.00 flat duty per distinct HS line (<= EUR 150); "
+            "2026-11-01: EUR 2.00 Union Handling Fee (EUR 0.50 EU warehouse); "
+            "2028-07-01: full TARIC ad valorem + uncapped IOSS."
+        ),
+        "rule_dates": dict(EU_RULE_DATES),
+        "calculator_url": "https://dutymeter.com/ioss-calculator/?utm_source=mcp_server",
+    },
+    "GB": {
+        "code": "GB",
+        "display_code": "UK (GB)",
+        "market": "United Kingdom",
+        "currency": "GBP",
+        "valuation_basis": "CIF",
+        "legacy_duty_threshold": "GBP 135",
+        "duty_threshold_2026": "GBP 135 (Duty-exempt <= GBP 135 intrinsic)",
+        "duty_threshold_amount": 135.0,
+        "tax_threshold_2026": "GBP 0 (20% UK VAT at checkout <= GBP 135)",
+        "standard_vat_gst_rate_pct": 20.0,
+        "status_2026": "ACTIVE_DUTY_ONLY",
+        "key_fees_and_dates": (
+            "HMRC Overseas Goods: <= GBP 135 intrinsic value pays 0% duty + 20% VAT at POS; "
+            "> GBP 135 pays UK Global Tariff on CIF + 20% VAT."
+        ),
+        "rule_dates": {},
+        "calculator_url": "https://dutymeter.com/uk-import-duty-vat-135-gbp-calculator/?utm_source=mcp_server",
+    },
+    "CA": {
+        "code": "CA",
+        "display_code": "CA",
+        "market": "Canada",
+        "currency": "CAD",
+        "valuation_basis": "FOB",
+        "legacy_duty_threshold": "CAD 20 (CIRO) / CAD 150 (CUSMA Courier)",
+        "duty_threshold_2026": "CAD 20 general; CAD 150 US/MX CUSMA courier",
+        "duty_threshold_amount": 20.0,
+        "tax_threshold_2026": "CAD 20 general; CAD 40 US/MX CUSMA courier (5% Fed GST)",
+        "standard_vat_gst_rate_pct": 5.0,
+        "status_2026": "ACTIVE_TIERED_CIRO_CUSMA",
+        "key_fees_and_dates": (
+            "CBSA CIRO: CAD 20 postal/non-CUSMA duty & GST; "
+            "US/MX Express Courier: CAD 150 duty-free / CAD 40 GST-free (provincial PST/HST varies)."
+        ),
+        "rule_dates": {},
+        "calculator_url": "https://dutymeter.com/canada-import-duty-gst-calculator/?utm_source=mcp_server",
+    },
+    "AU": {
+        "code": "AU",
+        "display_code": "AU",
+        "market": "Australia",
+        "currency": "AUD",
+        "valuation_basis": "FOB (duty) / CIF+Duty (GST)",
+        "legacy_duty_threshold": "AUD 1,000",
+        "duty_threshold_2026": "AUD 1,000 (Duty-exempt <= AUD 1,000 FOB)",
+        "duty_threshold_amount": 1000.0,
+        "tax_threshold_2026": "AUD 0 (10% LVIG GST on all B2C imports)",
+        "standard_vat_gst_rate_pct": 10.0,
+        "status_2026": "ACTIVE_DUTY_ONLY",
+        "key_fees_and_dates": (
+            "ABF Low Value Imported Goods (LVIG): <= AUD 1,000 FOB is 0% duty + 10% GST; "
+            "> AUD 1,000 triggers formal entry duty + 10% GST on CIF + duty."
+        ),
+        "rule_dates": {},
+        "calculator_url": "https://dutymeter.com/australia-import-duty-gst-1000-aud-calculator/?utm_source=mcp_server",
+    },
+    "JP": {
+        "code": "JP",
+        "display_code": "JP",
+        "market": "Japan",
+        "currency": "JPY",
+        "valuation_basis": "CIF (B2C) / 60% Retail (Personal)",
+        "legacy_duty_threshold": "JPY 10,000 customs value",
+        "duty_threshold_2026": "JPY 10,000 (<= JPY 16,666 personal 60% retail)",
+        "duty_threshold_amount": 10000.0,
+        "tax_threshold_2026": "JPY 10,000 (10% JCT / 8% food; exempt with duty)",
+        "standard_vat_gst_rate_pct": 10.0,
+        "status_2026": "ACTIVE_WITH_CATEGORY_EXCLUSIONS",
+        "key_fees_and_dates": (
+            "Japan Customs Art. 14(18): 60% personal retail rule (<= JPY 16,666) exempts duty & JCT, "
+            "EXCEPT knitwear (HS 61), leather bags (HS 4202) & footwear (HS 64); 1,000/100 JPY truncation."
+        ),
+        "rule_dates": {},
+        "calculator_url": "https://dutymeter.com/japan-60-percent-rule-10000-jpy-calculator/?utm_source=mcp_server",
+    },
+}

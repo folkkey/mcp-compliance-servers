@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dutymeter-mcp"
-version = "1.0.0"
-description = "Zero-dependency Model Context Protocol (MCP) stdio server for 2026-2027 cross-border landed cost, US Section 321 repeal, EU EUR 3 IOSS duty & EU 2023/1545 82 cosmetic allergens"
+version = "1.1.1"
+description = "Zero-dependency Model Context Protocol (MCP) stdio server for 2026-2027 cross-border landed cost, supplier origin tariff comparison, Big-6 de minimis lookup, US Section 321 repeal, EU EUR 3 IOSS duty & EU 2023/1545 82 cosmetic allergens"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"
@@ -47,7 +47,11 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://dutymeter.com/?utm_source=pypi_mcp"
+"2026 De Minimis Thresholds" = "https://dutymeter.com/de-minimis-thresholds-2026/?utm_source=pypi_mcp"
+"Supplier Origin Comparator" = "https://dutymeter.com/supplier-origin-tariff-comparison/?utm_source=pypi_mcp"
+"HS Code Chapter Finder" = "https://dutymeter.com/hs-code-chapter-finder/?utm_source=pypi_mcp"
 "Commercial Invoice PDF ($19.50)" = "https://dutymeter.com/commercial-invoice-generator/?utm_source=pypi_mcp"
+"LLM Rules Reference (llms.txt)" = "https://dutymeter.com/llms.txt"
 "EU 82-Allergen Calc ($9.50)" = "https://inci.novaerp.vn/?utm_source=pypi_mcp"
 Repository = "https://github.com/folkkey/mcp-compliance-servers"
 

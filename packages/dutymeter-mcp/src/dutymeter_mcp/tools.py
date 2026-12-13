@@ -16,13 +16,21 @@ from .allergens import (
     RINSE_OFF_THRESHOLD_PCT,
 )
 from .tariff_data import (
+    BIG6_DE_MINIMIS_2026,
+    BIG6_DE_MINIMIS_ORDER,
     BULK_CSV_URL,
     COMMERCIAL_INVOICE_URL,
+    DE_MINIMIS_URL,
     DEFAULT_ECB_FX_RATES,
+    DEFAULT_SUPPLIER_ORIGIN_CODES,
     EU_RULE_DATES,
+    HS_FINDER_URL,
+    LLMS_TXT_URL,
     SECTION_321_URL,
     SITE_URL,
     STANDARD_DISCLAIMER,
+    SUPPLIER_COMPARISON_URL,
+    SUPPLIER_ORIGINS,
     US_RULE_DATES,
     is_eu_origin,
     resolve_category,
@@ -1630,4 +1638,446 @@ def check_eu_cosmetics_82_allergens(
             f"Export Signed EU 2023/1545 PIF Annex III Allergen Declarations & Multi-Oil LIMS Vault: "
             f"{ESSENTIAL_OIL_CALCULATOR_URL} (50% OFF code LAUNCH50 -> $9.50)"
         ),
+    }
+
+
+def _get_origin_tariff_assumption(
+    origin: str,
+    jurisdiction: str,
+    china_sec301_pct: float,
+    apply_fta_preferences: bool,
+) -> dict[str, Any]:
+    cn_surtax = max(0.0, float(china_sec301_pct)) / 100.0
+
+    if jurisdiction == "US":
+        if origin == "CN":
+            return {
+                "custom_duty_rate": None,
+                "additional_tariff_rate": cn_surtax,
+                "fta_name": None,
+                "basis_note": (
+                    f"US MFN + {china_sec301_pct:g}% Sec 301 / additional surtax (FOB)"
+                    if cn_surtax > 0
+                    else "US Base MFN (0% Sec 301 entered)"
+                ),
+            }
+        if origin == "MX" and apply_fta_preferences:
+            return {
+                "custom_duty_rate": 0.0,
+                "additional_tariff_rate": 0.0,
+                "fta_name": "USMCA 0% (CoO)",
+                "basis_note": (
+                    "0% preferential duty with valid USMCA Certificate of Origin "
+                    "(formal entries may also waive CBP MPF)."
+                ),
+            }
+        if origin == "KR" and apply_fta_preferences:
+            return {
+                "custom_duty_rate": 0.0,
+                "additional_tariff_rate": 0.0,
+                "fta_name": "KORUS 0% (CoO)",
+                "basis_note": (
+                    "0% preferential duty on qualifying goods with valid KORUS FTA origin certification."
+                ),
+            }
+        return {
+            "custom_duty_rate": None,
+            "additional_tariff_rate": 0.0,
+            "fta_name": None,
+            "basis_note": (
+                "Standard US MFN rate (avoids China Section 301 surtax; CBP $2.62 informal MPF applies)."
+            ),
+        }
+
+    if jurisdiction == "EU":
+        if apply_fta_preferences:
+            eu_fta_map = {
+                "VN": (
+                    "EVFTA 0% (CoO)",
+                    "EU-Vietnam FTA preferential 0% on qualifying >EUR 150 entries (REX/EUR.1); <=EUR 150 incurs EUR 3 flat + EUR 2 UHF.",
+                ),
+                "KR": (
+                    "EU-KR FTA 0%",
+                    "EU-Korea FTA 0% preferential duty on >EUR 150 entries with approved exporter declaration.",
+                ),
+                "MX": (
+                    "EU-MX 0% (CoO)",
+                    "EU-Mexico Global Agreement 0% preferential industrial rate on >EUR 150 qualifying entries.",
+                ),
+                "BD": (
+                    "EU EBA 0% (LDC)",
+                    "Everything But Arms (EBA) duty-free LDC access on >EUR 150 qualifying goods with REX statement.",
+                ),
+            }
+            if origin in eu_fta_map:
+                fta_name, note = eu_fta_map[origin]
+                return {
+                    "custom_duty_rate": 0.0,
+                    "additional_tariff_rate": 0.0,
+                    "fta_name": fta_name,
+                    "basis_note": note,
+                }
+        return {
+            "custom_duty_rate": None,
+            "additional_tariff_rate": 0.0,
+            "fta_name": None,
+            "basis_note": (
+                "Standard EU TARIC MFN (>EUR 150) or July/Nov 2026 EUR 3 flat duty + EUR 2 UHF (<=EUR 150) + Member State VAT."
+            ),
+        }
+
+    if jurisdiction == "GB":
+        if apply_fta_preferences:
+            gb_fta_map = {
+                "VN": ("UK-VN FTA 0%", "UK-Vietnam FTA 0% preferential duty on >GBP 135 qualifying entries."),
+                "KR": ("UK-KR FTA 0%", "UK-Korea FTA 0% preferential duty on >GBP 135 qualifying entries."),
+                "MX": ("UK-MX TCA 0%", "UK-Mexico Trade Continuity Agreement 0% preferential industrial duty on >GBP 135 entries."),
+                "BD": ("UK DCTS 0% (LDC)", "UK Developing Countries Trading Scheme (DCTS) LDC 0% duty on >GBP 135 qualifying goods."),
+            }
+            if origin in gb_fta_map:
+                fta_name, note = gb_fta_map[origin]
+                return {
+                    "custom_duty_rate": 0.0,
+                    "additional_tariff_rate": 0.0,
+                    "fta_name": fta_name,
+                    "basis_note": note,
+                }
+        return {
+            "custom_duty_rate": None,
+            "additional_tariff_rate": 0.0,
+            "fta_name": None,
+            "basis_note": "Standard UK Global Tariff MFN (>GBP 135 CIF) or GBP 0 duty + 20% UK VAT (<=GBP 135).",
+        }
+
+    if jurisdiction == "CA":
+        if apply_fta_preferences:
+            ca_fta_map = {
+                "MX": ("CUSMA 0% (CoO)", "CUSMA courier remission up to CAD 150 duty / CAD 40 GST + 0% preferential duty with CoO."),
+                "VN": ("CPTPP 0% (CoO)", "CPTPP preferential 0% duty into Canada with valid origin certification."),
+                "KR": ("CKFTA 0% (CoO)", "Canada-Korea FTA preferential 0% duty on qualifying goods."),
+                "BD": ("CA LDCT 0%", "Canada Least Developed Country Tariff (LDCT) 0% duty on qualifying goods."),
+            }
+            if origin in ca_fta_map:
+                fta_name, note = ca_fta_map[origin]
+                return {
+                    "custom_duty_rate": 0.0,
+                    "additional_tariff_rate": 0.0,
+                    "fta_name": fta_name,
+                    "basis_note": note,
+                }
+        return {
+            "custom_duty_rate": None,
+            "additional_tariff_rate": 0.0,
+            "fta_name": None,
+            "basis_note": "Standard CBSA MFN duty above CAD 20 FOB + 5% federal GST (provincial HST/PST varies).",
+        }
+
+    if jurisdiction == "AU":
+        if apply_fta_preferences:
+            au_fta_map = {
+                "CN": "ChAFTA 0% (CoO)",
+                "VN": "AANZFTA/CPTPP 0%",
+                "IN": "AI-ECTA 0% (CoO)",
+                "MX": "CPTPP 0% (CoO)",
+                "KR": "KAFTA 0% (CoO)",
+                "BD": "AU LDC 0%",
+            }
+            if origin in au_fta_map:
+                fta_name = au_fta_map[origin]
+                return {
+                    "custom_duty_rate": 0.0,
+                    "additional_tariff_rate": 0.0,
+                    "fta_name": fta_name,
+                    "basis_note": (
+                        f"{fta_name} preferential 0% duty on >AUD 1,000 entries with valid CoO; "
+                        "<=AUD 1,000 is AUD 0 duty + 10% LVIG GST."
+                    ),
+                }
+        return {
+            "custom_duty_rate": None,
+            "additional_tariff_rate": 0.0,
+            "fta_name": None,
+            "basis_note": "Standard ABF MFN duty (>AUD 1,000 FOB) or AUD 0 duty + 10% LVIG GST (<=AUD 1,000).",
+        }
+
+    if apply_fta_preferences:
+        jp_fta_map = {
+            "VN": ("VJEPA/CPTPP 0%", "Japan-Vietnam EPA / CPTPP preferential 0% duty on qualifying goods with CoO; 10% JCT applies above JPY 10,000."),
+            "MX": ("JP-MX EPA 0%", "Japan-Mexico EPA / CPTPP preferential 0% duty on qualifying industrial goods."),
+            "IN": ("IJCEPA 0% (CoO)", "India-Japan CEPA preferential 0% on qualifying tariff lines (verify HS schedule)."),
+            "BD": ("JP GSP LDC 0%", "Japan GSP Least Developed Country duty-free treatment on qualifying imports."),
+        }
+        if origin in jp_fta_map:
+            fta_name, note = jp_fta_map[origin]
+            return {
+                "custom_duty_rate": 0.0,
+                "additional_tariff_rate": 0.0,
+                "fta_name": fta_name,
+                "basis_note": note,
+            }
+    return {
+        "custom_duty_rate": None,
+        "additional_tariff_rate": 0.0,
+        "fta_name": None,
+        "basis_note": "Standard Japan MFN baseline (RCEP phased schedules vary by HS line) + 10% JCT above JPY 10,000.",
+    }
+
+
+def _build_origin_regime_label(
+    origin: str,
+    jurisdiction: str,
+    assumption: Mapping[str, Any],
+    result: Mapping[str, Any],
+) -> str:
+    b = result["breakdown"]
+    if jurisdiction == "EU" and b["flat_duty_dest"] > 0:
+        return "EU EUR 3 Flat + EUR 2 UHF (<=EUR 150)"
+    if jurisdiction == "GB" and result["de_minimis_exempt"]:
+        return "UK <=GBP 135 (GBP 0 Duty)"
+    if jurisdiction == "AU" and result["de_minimis_exempt"]:
+        return "AU <=AUD 1,000 (AUD 0 Duty)"
+    if jurisdiction == "JP" and result["de_minimis_exempt"]:
+        return "JP <=JPY 10,000 Exempt"
+    if jurisdiction == "CA" and result["de_minimis_exempt"]:
+        return "CUSMA <=CAD 150 Duty-Free" if origin in ("US", "MX") else "CIRO <=CAD 20 Exempt"
+    if jurisdiction == "US" and origin == "CN" and assumption["additional_tariff_rate"] > 0:
+        return f"MFN + {round(assumption['additional_tariff_rate'] * 100)}% Sec 301"
+    if assumption["fta_name"]:
+        return str(assumption["fta_name"])
+    return "US MFN (No Sec 301)" if jurisdiction == "US" else f"{jurisdiction} Base MFN"
+
+
+def compare_supplier_origins(
+    *,
+    dest: str = "US",
+    price: float = 45.0,
+    category: str = "apparel_woven",
+    shipping: float = 0.0,
+    qty: int = 1,
+    currency: Optional[str] = None,
+    origins: Optional[Sequence[str]] = None,
+    china_sec301_pct: float = 25.0,
+    apply_fta_preferences: bool = True,
+    annual_units: int = 1000,
+    effective_date: str = DEFAULT_EFFECTIVE_DATE,
+    distinct_item_lines: int = 1,
+) -> dict[str, Any]:
+    """Compare 2026 landed cost across supplier manufacturing origins (default: CN, VN, IN, MX, KR, BD)."""
+    try:
+        dest_info = resolve_destination_country(dest)
+        cat_info = resolve_category(category)
+    except ValueError as exc:
+        raise DutyMeterMcpError(str(exc)) from exc
+
+    eff_date = _validate_iso_date(effective_date)
+    jurisdiction = dest_info["jurisdiction"]
+    dest_curr = dest_info["currency"]
+    input_curr = str(currency or dest_curr).strip().upper()
+
+    if isinstance(annual_units, bool) or int(annual_units) < 1:
+        raise DutyMeterMcpError(f"annual_units must be >= 1 (got {annual_units})")
+    units_per_year = int(annual_units)
+
+    sec301 = float(china_sec301_pct)
+    if not math.isfinite(sec301) or sec301 < 0 or sec301 > 500:
+        raise DutyMeterMcpError(f"china_sec301_pct must be between 0 and 500 (got {china_sec301_pct})")
+
+    raw_origins = list(origins) if origins else list(DEFAULT_SUPPLIER_ORIGIN_CODES)
+    origin_codes: list[str] = []
+    seen: set[str] = set()
+    for code in raw_origins:
+        norm = str(code or "").strip().upper()
+        if norm == "UK":
+            norm = "GB"
+        if not re.match(r"^[A-Z]{2}$", norm):
+            raise DutyMeterMcpError(f"Invalid origin ISO-2 code: '{code}'")
+        if norm not in seen:
+            seen.add(norm)
+            origin_codes.append(norm)
+    if not origin_codes:
+        raise DutyMeterMcpError("At least one supplier origin code is required.")
+
+    incoterm = "IOSS" if jurisdiction == "EU" else "DDP"
+    raw_rows: list[dict[str, Any]] = []
+    for origin_code in origin_codes:
+        assumption = _get_origin_tariff_assumption(
+            origin_code,
+            jurisdiction,
+            sec301,
+            bool(apply_fta_preferences),
+        )
+        res = calculate_2026_landed_cost(
+            origin=origin_code,
+            dest=dest_info["code"],
+            category=cat_info["id"],
+            value=price,
+            qty=qty,
+            shipping=shipping,
+            currency=input_curr,
+            incoterm=incoterm,
+            import_mode="B2C_COMMERCIAL",
+            shipping_channel="EXPRESS_COURIER",
+            effective_date=eff_date,
+            distinct_item_lines=distinct_item_lines,
+            custom_duty_rate=assumption["custom_duty_rate"],
+            additional_tariff_rate=assumption["additional_tariff_rate"],
+        )
+        b = res["breakdown"]
+        customs_fees = round_money(
+            b["mpf_dest"] + b["union_handling_fee_dest"] + b["carrier_disbursement_fee_dest"],
+            dest_curr,
+        )
+        eff_duty_pct = (
+            round((b["total_duty_dest"] / res["goods_value_dest"]) * 100.0, 2)
+            if res["goods_value_dest"] > 0
+            else 0.0
+        )
+        meta = SUPPLIER_ORIGINS.get(
+            origin_code,
+            {
+                "code": origin_code,
+                "name": origin_code,
+                "short_name": origin_code,
+                "region_note": "Custom origin",
+            },
+        )
+        raw_rows.append(
+            {
+                "origin": origin_code,
+                "origin_name": meta["name"],
+                "origin_short_name": meta["short_name"],
+                "region_note": meta["region_note"],
+                "regime_label": _build_origin_regime_label(
+                    origin_code, jurisdiction, assumption, res
+                ),
+                "fta_name": assumption["fta_name"],
+                "basis_note": assumption["basis_note"],
+                "mfn_duty_rate": res["mfn_duty_rate"],
+                "additional_tariff_rate": res["additional_tariff_rate"],
+                "effective_duty_rate_pct": eff_duty_pct,
+                "de_minimis_exempt": res["de_minimis_exempt"],
+                "goods_value_dest": res["goods_value_dest"],
+                "shipping_dest": res["shipping_dest"],
+                "unit_duty_dest": b["total_duty_dest"],
+                "unit_customs_fees_dest": customs_fees,
+                "unit_vat_gst_dest": b["vat_or_gst_dest"],
+                "unit_taxes_and_fees_dest": b["total_taxes_and_fees_dest"],
+                "unit_landed_dest": b["total_landed_cost_dest"],
+                "annual_landed_dest": round_money(
+                    b["total_landed_cost_dest"] * units_per_year, dest_curr
+                ),
+            }
+        )
+
+    cn_row_raw = next((r for r in raw_rows if r["origin"] == "CN"), raw_rows[0])
+    cn_unit_landed = cn_row_raw["unit_landed_dest"]
+
+    raw_rows.sort(key=lambda r: (r["unit_landed_dest"], r["unit_duty_dest"], r["origin"]))
+    min_landed = raw_rows[0]["unit_landed_dest"]
+
+    rows: list[dict[str, Any]] = []
+    for idx, item in enumerate(raw_rows, start=1):
+        save_unit = round_money(cn_unit_landed - item["unit_landed_dest"], dest_curr)
+        save_annual = round_money(save_unit * units_per_year, dest_curr)
+        rows.append(
+            {
+                "rank": idx,
+                **item,
+                "savings_vs_china_unit_dest": save_unit,
+                "savings_vs_china_annual_dest": save_annual,
+                "is_lowest_cost": item["unit_landed_dest"] == min_landed,
+            }
+        )
+
+    best_row = rows[0]
+    china_row = next((r for r in rows if r["origin"] == "CN"), rows[-1])
+
+    return {
+        "tool": "compare_supplier_origins",
+        "dest": dest_info["code"],
+        "destination_name": dest_info["name"],
+        "jurisdiction": jurisdiction,
+        "destination_currency": dest_curr,
+        "input_currency": input_curr,
+        "category": cat_info["id"],
+        "category_name": cat_info["name"],
+        "hs_code": cat_info["hs_prefix"],
+        "price": float(price),
+        "qty": int(qty),
+        "shipping": float(shipping),
+        "annual_units": units_per_year,
+        "china_sec301_pct": sec301,
+        "apply_fta_preferences": bool(apply_fta_preferences),
+        "effective_date": eff_date,
+        "best_origin": best_row["origin"],
+        "best_origin_landed_dest": best_row["unit_landed_dest"],
+        "china_baseline_landed_dest": china_row["unit_landed_dest"],
+        "max_savings_vs_china_unit_dest": best_row["savings_vs_china_unit_dest"],
+        "max_savings_vs_china_annual_dest": best_row["savings_vs_china_annual_dest"],
+        "rows": rows,
+        "supplier_comparison_url": SUPPLIER_COMPARISON_URL,
+        "de_minimis_url": DE_MINIMIS_URL,
+        "hs_finder_url": HS_FINDER_URL,
+        "commercial_invoice_url": COMMERCIAL_INVOICE_URL,
+        "llms_txt_url": LLMS_TXT_URL,
+        "early_adopter_offer": (
+            f"Export 10,000-SKU Bulk DDP CSVs & Commercial Invoice PDFs: "
+            f"{COMMERCIAL_INVOICE_URL} (50% OFF code LAUNCH50 -> $19.50)"
+        ),
+        "disclaimer": STANDARD_DISCLAIMER,
+    }
+
+
+def lookup_de_minimis_2026(dest: Optional[str] = None) -> dict[str, Any]:
+    """Lookup 2026 Big-6 de minimis thresholds (US, EU, UK/GB, CA, AU, JP) or one resolved market."""
+    if dest is None or str(dest).strip() == "":
+        markets = [dict(BIG6_DE_MINIMIS_2026[code]) for code in BIG6_DE_MINIMIS_ORDER]
+        return {
+            "tool": "lookup_de_minimis_2026",
+            "scope": "BIG_6_2026",
+            "market_count": len(markets),
+            "markets": markets,
+            "de_minimis_url": DE_MINIMIS_URL,
+            "supplier_comparison_url": SUPPLIER_COMPARISON_URL,
+            "hs_finder_url": HS_FINDER_URL,
+            "commercial_invoice_url": COMMERCIAL_INVOICE_URL,
+            "llms_txt_url": LLMS_TXT_URL,
+            "early_adopter_offer": (
+                f"Simulate 10,000 SKUs locally in browser RAM & export Commercial Invoice PDFs: "
+                f"{BULK_CSV_URL} (50% OFF code LAUNCH50 -> $19.50)"
+            ),
+            "disclaimer": STANDARD_DISCLAIMER,
+        }
+
+    try:
+        dest_info = resolve_destination_country(dest)
+    except ValueError as exc:
+        raise DutyMeterMcpError(str(exc)) from exc
+
+    jurisdiction = dest_info["jurisdiction"]
+    record = dict(BIG6_DE_MINIMIS_2026[jurisdiction])
+    if dest_info["code"] != jurisdiction:
+        vat_pct = round(dest_info["standard_tax_rate"] * 100.0, 2)
+        record["requested_country_code"] = dest_info["code"]
+        record["requested_country_name"] = dest_info["name"]
+        record["standard_vat_gst_rate_pct"] = vat_pct
+        record["tax_threshold_2026"] = (
+            f"EUR 0 ({vat_pct:g}% {dest_info['name']} Import VAT from EUR 0 via IOSS)"
+        )
+    return {
+        "tool": "lookup_de_minimis_2026",
+        "scope": "SINGLE_MARKET_2026",
+        "market_count": 1,
+        "market": record,
+        "markets": [record],
+        "de_minimis_url": DE_MINIMIS_URL,
+        "supplier_comparison_url": SUPPLIER_COMPARISON_URL,
+        "hs_finder_url": HS_FINDER_URL,
+        "commercial_invoice_url": COMMERCIAL_INVOICE_URL,
+        "llms_txt_url": LLMS_TXT_URL,
+        "early_adopter_offer": (
+            f"Simulate 10,000 SKUs locally in browser RAM & export Commercial Invoice PDFs: "
+            f"{BULK_CSV_URL} (50% OFF code LAUNCH50 -> $19.50)"
+        ),
+        "disclaimer": STANDARD_DISCLAIMER,
     }
