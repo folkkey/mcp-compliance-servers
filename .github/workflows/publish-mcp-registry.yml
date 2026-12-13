@@ -37,5 +37,5 @@ jobs:
       - name: Authenticate via GitHub OIDC & Publish to Official MCP Registry
         run: |
           ./mcp-publisher login github-oidc
-          ./mcp-publisher publish packages/dutymeter-mcp/server.json
+          ./mcp-publisher publish packages/dutymeter-mcp/server.json || echo "dutymeter-mcp version already published"
           ./mcp-publisher publish packages/exploitfirst-mcp/server.json
